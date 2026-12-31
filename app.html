@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Zero Left</title>
+<style>
+@font-face{font-family:Gabarito;src:url(@@gabarito@@) format("woff2");font-weight:100 900}
+@font-face{font-family:Figtree;src:url(@@figtree@@) format("woff2");font-weight:300 900}
+:root{--ink:#0d0c0f;--ink-2:#16151a;--ink-3:#211f26;--bone:#f3efe8;--iris:#ff4a2e;
+ --dim:#b3afab;--hair:rgba(243,239,232,.12);--wash:#35323b;--wash-2:#4a4652;--edge:clamp(16px,2vw,40px);--ease:cubic-bezier(.23,1,.32,1)}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--bone);font:450 16px/1.5 Figtree,"Segoe UI",sans-serif;user-select:none}
+h1,h2{font-family:Gabarito,sans-serif;font-weight:700;letter-spacing:-.015em}
+button{font:600 16px Figtree,"Segoe UI",sans-serif;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--bone);outline-offset:3px}
+[hidden]{display:none!important}
+canvas#map{position:fixed;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+canvas#map.drag{cursor:grabbing}canvas#map.hit{cursor:pointer}
+.shade{position:fixed;inset:0 0 auto;height:110px;pointer-events:none;background:linear-gradient(rgba(9,11,15,.85),transparent)}
+header{position:fixed;left:var(--edge);right:var(--edge);top:8px;display:flex;align-items:center;gap:8px;pointer-events:none}
+header>*{pointer-events:auto}
+/* our own top row: one line with the window's buttons in it. .bare is a normal title bar above the page */
+header .quiet{height:36px}.caps{display:flex;margin-left:6px}.caps button{width:46px;height:36px;border-radius:10px;display:grid;place-items:center;color:#d5d0ca}
+.caps svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.caps .over{background:var(--wash);color:var(--bone)}.caps .down{background:var(--wash-2);transform:scale(.97)}
+.caps #close.over{background:var(--iris);color:var(--ink)}.caps #close.down{background:#ff6a52}
+.idle .caps button:not(.over){color:#85817f}.caps .back,.big .caps .full{display:none}.big .caps .back{display:inline}
+header:not(.bare){right:8px}.bare .caps{display:none}
+.brand{display:flex;align-items:center;gap:13px;margin-right:auto}
+.brand svg{height:23px;width:auto;display:block}
+button{transition:transform .14s var(--ease),background-color .14s ease}button:active{transform:scale(.97)}
+.quiet{height:40px;padding:0 14px;border-radius:10px;box-shadow:0 1px 0 rgba(255,255,255,.05) inset;background:var(--wash);font-size:15px}
+.quiet:hover{background:var(--wash-2)}
+#menu{position:fixed;top:50px;background:var(--ink-3);border:1px solid var(--hair);border-radius:12px;padding:6px;display:grid;z-index:5;box-shadow:0 18px 40px -12px #000}
+#menu button{text-align:left;padding:10px 16px;border-radius:8px;font-size:15px}#menu button:hover,#menu button:focus-visible{background:var(--wash-2)}
+#hero{position:fixed;left:var(--edge);top:58px;width:clamp(292px,25vw,400px);max-height:calc(100vh - 74px);display:flex;flex-direction:column;
+ background:rgba(17,16,21,.94);border:1px solid var(--hair);border-radius:16px;padding:clamp(16px,2.6vh,26px) clamp(18px,1.7vw,28px);box-shadow:0 24px 60px -24px #000}
+/* everything found: the 1 leaves, the zero is empty */
+#zero{display:none;width:44px;height:56px;margin-bottom:14px;flex:none;overflow:visible;fill:#ffe2a6}#zero .one{fill:var(--iris)}.all #zero{display:block}
+.all .one{animation:leave .8s .7s var(--ease) both}@keyframes leave{to{opacity:0;transform:translateY(-6px)}}
+h1{font-size:clamp(34px,3.1vw,50px);line-height:1.04;text-wrap:balance}
+#bar{height:5px;border-radius:3px;background:var(--wash);margin:14px 0 2px;overflow:hidden;flex:none}
+#bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#ffb45e,var(--iris));transform-origin:0 0;transition:transform .9s var(--ease)}
+#sub{margin:12px 0 0;white-space:pre-line;font-variant-numeric:tabular-nums}
+#more{margin:6px 0 0;color:var(--dim);font-size:15px;white-space:pre-line;font-variant-numeric:tabular-nums}
+#more:empty,#sub:empty{display:none}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.btn{height:46px;padding:0 18px;border-radius:10px;background:var(--wash);display:inline-flex;align-items:center;gap:10px}
+.btn:hover{background:var(--wash-2)}
+.btn.go{background:var(--iris);color:var(--ink);font-weight:700}
+.btn.go:hover{background:#ff6a52}
+kbd{font:600 12px/20px Figtree;padding:0 7px;border-radius:5px;background:rgba(13,12,15,.2)}
+#list{margin:14px -10px -8px;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#55525c transparent}#list:empty{display:none}
+#list .all{padding:9px 12px;color:var(--dim);text-align:left}#list .all:hover{color:var(--bone)}
+.road{display:grid;grid-template-columns:1fr auto;width:100%;text-align:left;padding:9px 12px;border-radius:9px;font-weight:550}
+.road:hover{background:var(--wash)}
+.road i{font-style:normal;color:var(--dim);font-weight:450}
+.road span{font-variant-numeric:tabular-nums;grid-column:2;grid-row:1}
+#hidden{margin:18px -10px 0;border-top:1px solid var(--hair);padding:12px 0 0;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#55525c transparent}
+#hidden h2{font:600 15px Figtree;letter-spacing:0;color:var(--dim);margin:0 10px 4px}
+.kind{display:flex;align-items:center}.kind .go2{flex:1;display:grid;grid-template-columns:26px 1fr auto;gap:10px;align-items:center;text-align:left;padding:7px 10px;border-radius:9px;font-weight:550}
+.kind .go2:not(:disabled):hover{background:var(--wash)}.kind .go2:disabled{cursor:default;color:var(--bone)}.kind i{font-style:normal;color:var(--dim);font-variant-numeric:tabular-nums}
+.kind svg{width:26px;height:26px;display:block}.kind.off svg{opacity:.45}
+.sw{flex:none;width:52px;height:36px;display:grid;place-items:center;border-radius:9px}.sw::before{content:"";width:36px;height:20px;border-radius:10px;background:var(--wash-2);grid-area:1/1;transition:background-color .16s ease}
+.sw::after{content:"";width:14px;height:14px;border-radius:7px;background:var(--bone);grid-area:1/1;transform:translateX(-8px);transition:transform .16s var(--ease)}
+.sw[aria-checked=true]::before{background:var(--iris)}.sw[aria-checked=true]::after{transform:translateX(8px)}
+.name{position:absolute;left:0;top:0;display:grid;justify-items:center;padding:3px 7px;border-radius:8px;font:600 clamp(14px,1.05vw,19px)/1.15 Gabarito;white-space:nowrap;
+ color:var(--bone);-webkit-text-stroke:4px rgba(17,17,22,.92);paint-order:stroke fill;transition:opacity .18s ease,background-color .14s ease}
+.name b{font-weight:600}.name span{font:600 .8em/1.25 Figtree;color:#ff8f7b;font-variant-numeric:tabular-nums}.name.done{color:#aaa6a4}.name:active{transform:none}
+.name:hover,.name[aria-pressed=true]{background:rgba(17,16,21,.9)}.name.done:hover{color:var(--bone)}
+#names{position:fixed;inset:0;overflow:hidden;pointer-events:none}#names.on .name{pointer-events:auto}#names:not(.on) .name{opacity:0;visibility:hidden}
+.won #names .name{color:#ffe9cf}
+#tools{position:fixed;right:var(--edge);bottom:16px;display:flex;align-items:end;gap:8px}#tools .quiet{min-width:40px}
+#scale{font-size:13px;color:var(--bone);border:solid var(--bone);border-width:0 1.5px 1.5px;height:19px;margin:0 8px 4px 0;text-align:center;line-height:13px;white-space:nowrap;-webkit-text-stroke:3px rgba(13,14,18,.8);paint-order:stroke fill}
+dialog{margin:auto;width:min(680px,92vw);max-height:92vh;background:var(--ink-2);color:var(--bone);border:1px solid var(--hair);border-radius:16px;padding:26px 28px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#55525c transparent}
+dialog::backdrop{background:rgba(13,12,15,.72)}
+dialog h2{font-size:28px;line-height:1.1}.what{color:var(--dim);font-size:15px;margin-top:4px}
+.tabs{display:flex;gap:24px;margin:16px 0 18px;border-bottom:1px solid var(--hair)}
+.tabs button{font:600 17px Gabarito;color:var(--dim);padding:8px 0;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button[aria-selected=true]{color:var(--bone);border-color:var(--iris)}
+.found{background:var(--ink-3);border-radius:10px;padding:14px 16px;display:grid;grid-template-columns:1fr auto;gap:4px 14px;align-items:center}
+.found p{grid-column:1;font-weight:600}.found code{grid-column:1}.found div{grid-column:2;grid-row:1/3;display:flex;gap:8px}
+code{font:450 14px/1.45 Figtree;color:var(--dim);overflow-wrap:anywhere;user-select:text}
+dialog h3{font:600 17px Gabarito;margin:20px 0 8px}
+.place{display:grid;grid-template-columns:1fr auto;gap:0 14px;align-items:center;padding:10px 0;border-top:1px solid var(--hair)}
+.place:first-of-type{border-top:0}.place b{font-weight:600}.place code,.place p{grid-column:1}.place p{color:var(--dim);font-size:15px}
+.place button,.place em{grid-column:2;grid-row:1/3}.place em{font-style:normal;color:var(--dim);font-size:14px}
+.files{list-style:none;padding:6px;background:var(--ink);border-radius:10px}
+.files li{display:flex;justify-content:space-between;padding:7px 12px;color:var(--dim);border-radius:7px}
+.files li.yes{background:var(--iris);color:var(--ink);font-weight:700}
+.end{display:flex;gap:10px;margin:14px -28px -26px;padding:14px 28px 24px;position:sticky;bottom:-26px;background:var(--ink-2);border-top:1px solid var(--hair)}
+#key{position:fixed;right:var(--edge);bottom:66px;background:var(--ink-3);border:1px solid var(--hair);border-radius:12px;padding:12px 16px;display:grid;gap:7px;font-size:15px;box-shadow:0 18px 40px -12px #000;transform-origin:100% 100%}
+#key span::before{content:"";display:inline-block;width:26px;height:4px;border-radius:2px;margin-right:11px;vertical-align:middle;background:var(--c)}
+#key .dash::before{background:repeating-linear-gradient(90deg,var(--c) 0 6px,transparent 6px 10px)}
+#menu,#key,#toast{transition:opacity .16s var(--ease),transform .16s var(--ease);@starting-style{opacity:0;transform:scale(.97)}}#menu{transform-origin:100% 0}
+@media(max-height:620px){#hero{top:54px;max-height:calc(100vh - 66px)}#more{font-size:14px}.btn{height:42px}}
+#toast{position:fixed;top:20px;left:0;right:0;margin:auto;width:fit-content;max-width:min(560px,60vw);background:var(--bone);color:var(--ink);font-weight:600;border-radius:10px;padding:11px 18px;z-index:6}
+@media(forced-colors:active){.name,#scale,.caps button{forced-color-adjust:none}.quiet,.btn,#hero,#menu,#key{border:1px solid ButtonText}.sw::before{border:1px solid ButtonText}.sw::after{background:ButtonText;forced-color-adjust:none}.sw[aria-checked=true]::before{background:Highlight;forced-color-adjust:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}.all .one{animation:none;opacity:0}button:active{transform:none}}
+</style></head><body>
+<canvas id="map" role="img" aria-label="Map of the roads. N goes to the next missing road, the arrow keys move the map, plus and minus zoom."></canvas><div class="shade"></div>
+<nav id="names" aria-label="Regions"></nav>
+<header><div class="brand" role="img" aria-label="Zero Left">@@logo@@</div>
+  <button class="quiet" id="shot">Save picture</button><button class="quiet" id="files" aria-haspopup="true" aria-expanded="false">Files</button>
+  <div class="caps"><button id="min" aria-label="Minimise"><svg viewBox="0 0 18 18"><path d="M4 9.500h10"/></svg></button><button id="max" aria-label="Maximise"><svg viewBox="0 0 18 18"><rect class="full" x="4" y="4" width="10" height="10" rx="2"/><path class="back" d="M6.500 4.500a1.500 1.500 0 0 1 1.500-1.500h5a2 2 0 0 1 2 2v5a1.500 1.500 0 0 1-1.500 1.500M5 6.500h5A1.500 1.500 0 0 1 11.500 8v5a1.500 1.500 0 0 1-1.500 1.500H5A1.500 1.500 0 0 1 3.500 13V8A1.500 1.500 0 0 1 5 6.500z"/></svg></button><button id="close" aria-label="Close"><svg viewBox="0 0 18 18"><path d="M4.500 4.500l9 9M13.500 4.500l-9 9"/></svg></button></div></header>
+<div id="menu" hidden><button id="help">Where are my files?</button><button id="reload">Reload save</button><button id="save">Choose save file</button><button id="game">Choose game folder</button><button id="info">About Zero Left</button></div>
+<section id="hero"><svg id="zero" viewBox="0 0 44 56" aria-hidden="true"><path fill-rule="evenodd" d="M0 22a22 22 0 0 1 44 0v12a22 22 0 0 1-44 0zM12 22a10 10 0 0 1 20 0v12a10 10 0 0 1-20 0z"/><path class="one" d="M27 40V16h-8l-4 3.400V27l4-3.400V40z"/></svg><h1 id="title" role="status">Looking for your save</h1><div id="bar" hidden><i></i></div><p id="sub"></p><p id="more"></p>
+  <div class="acts"><button class="btn go" id="next" hidden></button><button class="btn" id="back" hidden>Whole map</button><button class="btn" id="help2" hidden>Where is it?</button></div><div id="list"></div><div id="hidden" hidden></div></section>
+<div id="key" hidden><span style="--c:#ff4a2e">Next road to drive</span><span style="--c:#ab4230">Other missing roads</span><span style="--c:#3fae86">Highway</span><span style="--c:#b7b2ad">Main road</span><span style="--c:#7d7980">Small road</span><span style="--c:#927357">Dirt</span><span class="dash" style="--c:#927357">Trail</span></div>
+<div id="tools" hidden><div id="scale"></div><button class="quiet" id="colours" aria-expanded="false" aria-controls="key">Colours</button><button class="quiet" id="out" aria-label="Zoom out">&minus;</button><button class="quiet" id="in" aria-label="Zoom in">+</button></div>
+<dialog id="guide" aria-labelledby="gt"><h2 id="gt">Where are my files?</h2><p class="what">Zero Left finds everything you missed in Forza Horizon 6.</p>
+  <div class="tabs" role="tablist"><button role="tab" id="t-save" aria-controls="p-save">Save file</button><button role="tab" id="t-game" aria-controls="p-game">Game folder</button></div>
+  <section id="p-save" role="tabpanel" aria-labelledby="t-save"><div class="found" id="f-save"></div><div id="players"></div>
+    <h3>Pick this file</h3>
+    <ul class="files"><li class="yes"><span>C_ProfileData</span><span>This one</span></li><li><span>C_ProfileData_SCopy</span><span>Copy, skip it</span></li><li><span>C_ProfileBackup</span><span>Older copy, skip it</span></li></ul>
+    <h3>Where it usually is</h3>
+    <div class="place"><b>Xbox app and some other versions</b><code>C:\XboxGames\GameSave\pgs\u_...\current\ContainersRoot\User_...</code><button class="quiet" data-open="xbox">Open folder</button></div>
+    <div class="place"><b>Steam</b><code>%LOCALAPPDATA%\ForzaHorizon6\LocalStorage_Shared\User_...</code><button class="quiet" data-open="steam">Open folder</button><p>Here the name can start with a long number. Pick the big file with "Profile" in its name.</p></div>
+    <div class="end"><button class="btn go" id="g-save">Choose save file</button><button class="btn" data-close>Close</button></div></section>
+  <section id="p-game" role="tabpanel" aria-labelledby="t-game" hidden><div class="found" id="f-game"></div>
+    <h3>Pick this folder</h3>
+    <ul class="files"><li class="yes"><span>The folder with "media" and forzahorizon6.exe in it</span><span>This one</span></li><li><span>media</span><span>One too deep</span></li></ul>
+    <h3>How to find it</h3>
+    <div class="place"><b>Xbox app</b><code>C:\XboxGames\Forza Horizon 6\Content</code></div>
+    <div class="place"><b>Steam</b><p>Right-click the game in your library, then Manage, then Browse local files.</p></div>
+    <div class="place"><b>Installed somewhere else</b><p>Right-click the shortcut you start the game with, then Open file location.</p></div>
+    <div class="end"><button class="btn go" id="g-game">Choose game folder</button><button class="btn" data-close>Close</button></div></section>
+</dialog>
+<dialog id="about" aria-labelledby="at"><h2 id="at">Zero Left 1.0</h2><p class="what">Finds everything you missed in Forza Horizon 6. It only reads files and never changes your save or your game.</p>
+  <h3>Free software</h3><p>Copyright (C) 2026 CyberRetr0. You may use, share and change it under the GNU General Public License, version 3. It comes with no warranty at all. The licence and the source code come with it: LICENSE.txt and README.txt.</p>
+  <h3>Thanks</h3><p>How to open a save comes from Forza Crypto Tool, Copyright (C) 2026 DVS-code, GPL-3.0. Everything else inside is named in LICENSES.txt.</p>
+  <h3>Not official</h3><p>Not made by or connected to Microsoft, Xbox, Playground Games or Turn 10.</p>
+  <div class="end"><button class="btn" data-close>Close</button></div></dialog>
+<div id="toast" role="status" hidden></div>
+<script>
+const $=id=>document.getElementById(id),cv=$('map'),g=cv.getContext('2d',{alpha:false});
+const layer=()=>document.createElement('canvas').getContext('2d',{alpha:false}),plain=layer(),gold=layer();
+const TYPE={dirt:'Dirt road',trail:'Trail',freeway:'Highway',shortcut:'Shortcut',ramp:'Ramp',a:'Main road',b:'Small road'},HINT={bridge:'above another road',tunnel:'in a tunnel','under a road':'under another road'};
+// colour, width in metres up close, smallest and largest width in pixels, dash in metres, colour once everything is found
+const STYLE={trail:['#927357',4,.6,9,[14,9],'#8a3b26'],shortcut:['#927357',4,.6,9,[14,9],'#8a3b26'],dirt:['#927357',5,.7,12,0,'#b34a2b'],b:['#7d7980',6,.7,16,0,'#e0693a'],a:['#b7b2ad',7,1,20,0,'#ffab5c'],freeway:['#3fae86',9,1.8,26,0,'#ffe7bd']};
+// the hidden things: name for one, name for many, shape on a 24 grid (drawn for this app)
+const KIND={road:['Road','Roads','M8.500 3h7L21 21H3zM11.300 5h1.400v3.500h-1.400zM11.100 10.500h1.800v4h-1.800zM10.900 16.500h2.200V21h-2.200z'],
+ mascot:['Mascot','Mascots','M5 3l4 3a9 9 0 0 1 6 0l4-3 1 8a8 8 0 1 1-16 0zM8.500 11a1.500 1.500 0 1 0 .01 0zM15.500 11a1.500 1.500 0 1 0 .01 0z'],
+ board:['Bonus board','Bonus boards','M3 4h18v11h-7v6h-4v-6H3zM11 6l-4 4h3l-1 3 5-4h-3l2-3z'],
+ barn:['Barn find','Barn finds','M12 3l9 7v11H3V10zM8 13v8h8v-8z'],
+ treasure:['Treasure car','Treasure cars','M2 16v-4l3-1 3-4h8l3 4 3 1v4h-2.200a2.800 2.800 0 0 0-5.600 0H9.800a2.800 2.800 0 0 0-5.600 0zM9.200 8.800L7.700 11h3.500V8.800zM12.800 8.800V11h3.900l-1.600-2.200zM7 14.300a1.900 1.900 0 1 0 .01 0zM17 14.300a1.900 1.900 0 1 0 .01 0z'],
+ land:['Landmark','Landmarks','M2 4h20v3.500H2zM5 7.500h3V21H5zM16 7.500h3V21h-3zM8 10.500h8V13H8z']};
+for(const k in KIND)KIND[k].push(new Path2D(KIND[k][2]));
+let things=[],on={road:true},it=null;   // it: the hidden thing on screen, {k: kind, i: number in its list}
+const RED='#ff4a2e',CALM='#ab4230',INK='#0f0e12',BONE='#f3efe8',calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let W=0,H=0,CX=0,CY=0,VW=0,VH=0,dpr=1,v={x:0,y:0,k:.05},home=null,roads={},list=[],regions=[],missing=[],data=null,sel=-1,reg=null,hov=-1,queued=0;
+let land=null,world=null,rest=null,edition=0,glow=0,glowAt=[0,0],trace=1,showAll=false,runs={};   // runs: what is moving right now
+
+function path(pts,p=new Path2D){           // smooth curve through the middle of each piece
+  p.moveTo(pts[0],-pts[1]);
+  for(let i=2;i<pts.length-2;i+=2)p.quadraticCurveTo(pts[i],-pts[i+1],(pts[i]+pts[i+2])/2,-(pts[i+1]+pts[i+3])/2);
+  p.lineTo(pts[pts.length-2],-pts[pts.length-1]);return p}
+function centroid(p){let a=0,x=0,y=0;p.forEach(([x1,y1],i)=>{const[x2,y2]=p[(i+1)%p.length],c=x1*y2-x2*y1;a+=c;x+=(x1+x2)*c;y+=(y1+y2)*c});return[x/(3*a),-y/(3*a)]}
+function bounds(pts){let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const[x,z]of pts){a=Math.min(a,x);c=Math.max(c,x);b=Math.min(b,-z);d=Math.max(d,-z)}return{x:(a+c)/2,y:(b+d)/2,w:c-a,h:d-b,x0:a,y0:b}}
+const pairs=l=>{const o=[];for(let i=0;i<l.length;i+=2)o.push([l[i],l[i+1]]);return o};
+const fit=(b,pad=1)=>({x:b.x,y:b.y,k:Math.min(VW/b.w,VH/b.h)*pad});
+const width=s=>Math.min(s[3],Math.max(s[2]*Math.max(1,Math.min(2.2,Math.sqrt(v.k/(home?.k||v.k)))),s[1]*v.k));
+const draw=()=>{if(!queued){queued=1;requestAnimationFrame(paint)}};
+const px=(x,y)=>[(x-v.x)*v.k+CX,(y-v.y)*v.k+CY];
+const seen=b=>{const p=30/v.k;return b.x0<v.x+(W-CX)/v.k+p&&b.x0+b.w>v.x-CX/v.k-p&&b.y0<v.y+(H-CY)/v.k+p&&b.y0+b.h>v.y-CY/v.k-p};
+const upNext=()=>sel>=0?sel:it||!on.road?-1:reg?missing.findIndex(m=>m.region===reg):missing.length?0:-1;
+
+// ---------- land, sea and hills, worked out from where the roads are and how high they lie ----------
+function terrain(high){
+  const C=80,M=3200,b=bounds(list.flatMap(r=>pairs(r.pts))),x0=b.x0-M,y0=b.y0-M,w=Math.ceil((b.w+2*M)/C),h=Math.ceil((b.h+2*M)/C),n=w*h;
+  const d=new Float32Array(n).fill(1e6),sum=new Float32Array(n),num=new Uint16Array(n),z=new Float32Array(n);
+  const at=(x,y)=>Math.floor((y-y0)/C)*w+Math.floor((x-x0)/C);
+  for(const r of list)for(let i=0;i<r.pts.length;i+=2)d[at(r.pts[i],-r.pts[i+1])]=0;
+  for(let i=0;i<high.length;i+=3){const c=at(high[i],-high[i+2]);if(d[c]===0){sum[c]+=high[i+1];num[c]++}}
+  for(let i=0;i<n;i++)if(num[i])z[i]=sum[i]/num[i];else if(!d[i])d[i]=1e6;
+  const from=new Int32Array(n).map((_,i)=>i),near=(i,j)=>{if(d[j]>9e5)return;const s=from[j],q=C*Math.hypot(i%w-s%w,(i/w|0)-(s/w|0));if(q<d[i]){d[i]=q;z[i]=z[j];from[i]=s}};          // distance to the closest road, and its height
+  for(let y=1;y<h-1;y++)for(let x=1,i=y*w+1;x<w-1;x++,i++){near(i,i-1);near(i,i-w);near(i,i-w-1);near(i,i-w+1)}
+  for(let y=h-2;y>0;y--)for(let x=w-2,i=y*w+x;x>0;x--,i--){near(i,i+1);near(i,i+w);near(i,i+w+1);near(i,i+w-1)}
+  for(let i=0;i<n;i++)if(d[i]>9e5)d[i]=M;
+  const sea=new Uint8Array(n),todo=[0];sea[0]=1;                                     // gaps inland are hills, not water
+  while(todo.length){const i=todo.pop(),x=i%w;for(const j of[i-w,i+w,x?i-1:-1,x<w-1?i+1:-1])if(j>=0&&j<n&&!sea[j]&&d[j]>420){sea[j]=1;todo.push(j)}}
+  for(let i=0;i<n;i++)if(!sea[i]&&d[i]>420)d[i]=420;
+  const soft=(a,times)=>{const t=new Float32Array(n);while(times--){t.set(a);for(let y=1;y<h-1;y++)for(let x=1,i=y*w+1;x<w-1;x++,i++)a[i]=(t[i]*4+(t[i-1]+t[i+1]+t[i-w]+t[i+w])*2+t[i-w-1]+t[i-w+1]+t[i+w-1]+t[i+w+1])/16}};
+  soft(d,5);soft(z,7);
+  const im=new ImageData(w,h),stops=[[90,[33,32,38]],[170,[41,39,44]],[380,[56,50,51]],[700,[80,71,69]],[1100,[116,107,104]]];
+  for(let y=1;y<h-1;y++)for(let x=1,i=y*w+1;x<w-1;x++,i++){
+    const gx=(z[i+1]-z[i-1])/(2*C)*5.4,gy=(z[i+w]-z[i-w])/(2*C)*5.4,light=(gx*.62+gy*.62+.8)/Math.hypot(gx,gy,1)/.8;   // sun in the north-west
+    let s=1;while(s<stops.length-1&&z[i]>stops[s][0])s++;const[a,ca]=stops[s-1],[e,ce]=stops[s],f=Math.max(0,Math.min(1,(z[i]-a)/(e-a))),l=Math.max(.46,Math.min(1.7,.36+light*.64));
+    for(let c=0;c<3;c++)im.data[i*4+c]=(ca[c]+(ce[c]-ca[c])*f)*l;im.data[i*4+3]=255}
+  const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').putImageData(im,0,0);
+  const line=level=>outline(d,w,h,level,(x,y)=>[x0+(x+.5)*C,y0+(y+.5)*C]);
+  return{relief:c,x:x0,y:y0,w:w*C,h:h*C,coast:line(400),deep:[line(2300),line(1500),line(850)]}}
+function outline(f,w,h,level,put){          // marching squares: closed curves where the field crosses the level
+  const next=new Map,pt=new Map,p=new Path2D;
+  const cross=(i,j)=>{const k=i<j?i*n2+(j-i===1?0:1):j*n2+(i-j===1?0:1);if(!pt.has(k)){const t=(level-f[i])/(f[j]-f[i]);pt.set(k,put(i%w+(j%w-i%w)*t,(i/w|0)+((j/w|0)-(i/w|0))*t))}return k},n2=2;
+  for(let y=0;y<h-1;y++)for(let x=0;x<w-1;x++){const a=y*w+x,q=[a,a+1,a+w+1,a+w],inside=q.map(i=>f[i]<level),out=[],into=[];
+    for(let e=0;e<4;e++){const i=q[e],j=q[(e+1)%4];if(inside[e]!==inside[(e+1)%4])(inside[e]?out:into).push(cross(i,j))}
+    out.forEach((o,k)=>next.set(o,into[out.length>1?1-k:k]))}
+  while(next.size){const start=next.keys().next().value,l=[];let k=start;while(next.has(k)){l.push(pt.get(k));const t=next.get(k);next.delete(k);k=t}
+    if(l.length<12)continue;const m=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];p.moveTo(...m(l.at(-1),l[0]));l.forEach((q,i)=>p.quadraticCurveTo(...q,...m(q,l[(i+1)%l.length])));p.closePath()}
+  return p}
+
+// ---------- drawing ----------
+function base(g,won){
+  const key=[v.x,v.y,v.k,W,H,dpr,CX,CY,won,reg,sel<0,on.road,edition].join();if(g.key===key)return;g.key=key;   // only when the view or the data changed
+  if(g.canvas.width!==cv.width||g.canvas.height!==cv.height){g.canvas.width=cv.width;g.canvas.height=cv.height}
+  g.setTransform(1,0,0,1,0,0);g.fillStyle='#090d14';g.fillRect(0,0,cv.width,cv.height);if(!home)return;
+  g.setTransform(dpr*v.k,0,0,dpr*v.k,dpr*(CX-v.x*v.k),dpr*(CY-v.y*v.k));g.lineJoin='round';
+  if(land){land.deep.forEach((p,i)=>{g.fillStyle=['#0c141d','#101d29','#162937'][i];g.fill(p)});
+    g.save();g.clip(land.coast);g.fillStyle='#25232a';g.fillRect(land.x,land.y,land.w,land.h);
+    g.globalAlpha=Math.max(.35,Math.min(1,1.25-v.k));g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(land.relief,land.x,land.y,land.w,land.h);g.globalAlpha=1;
+    g.strokeStyle='rgba(243,239,232,.075)';g.lineWidth=1/v.k;for(const r of regions)g.stroke(r.path);g.restore();
+    g.strokeStyle=won?'#8a5a3c':'#4d5f6b';g.lineWidth=1.2/v.k;g.stroke(land.coast)}
+  const near=v.k>home.k*2&&list.filter(r=>seen(r.box));   // up close, only what is on screen
+  for(const t of Object.keys(STYLE)){const ps=near?near.filter(r=>r.t===t).map(r=>r.path):roads[t]?[roads[t]]:[],s=STYLE[t],w=width(s);if(!ps.length)continue;
+    g.lineCap='round';
+    if(v.k>.12){g.strokeStyle=INK;g.lineWidth=(w+Math.min(5,w*.9))/v.k;for(const p of ps)g.stroke(p)}
+    g.strokeStyle=won?s[5]:s[0];g.lineWidth=w/v.k;
+    if(s[4]&&v.k>.12){g.setLineDash(s[4]);g.lineCap='butt'}
+    for(const p of ps)g.stroke(p);g.setLineDash([])}
+  if(rest&&!won&&on.road){g.lineCap='round';const w=Math.max(missing.length>60?1.5:2.4,Math.min(16,6*v.k)),ps=near?missing.filter(m=>seen(m.bb)).map(m=>m.path):[rest];
+    if(v.k>.08){g.strokeStyle=INK;g.lineWidth=(w+3)/v.k;for(const p of ps)g.stroke(p)}g.strokeStyle=CALM;g.lineWidth=w/v.k;for(const p of ps)g.stroke(p)}
+  const r=reg&&sel<0&&regions.find(r=>r.name===reg);
+  if(r){const p=new Path2D;p.rect(-1e5,-1e5,2e5,2e5);p.addPath(r.path);g.fillStyle='rgba(9,11,16,.66)';g.fill(p,'evenodd')}}
+function paint(now){
+  queued=0;for(const k in runs)if(!runs[k](now))delete runs[k];if(Object.keys(runs).length)draw();
+  g.setTransform(1,0,0,1,0,0);if(glow<1){base(plain,false);g.drawImage(plain.canvas,0,0)}
+  if(glow>0){base(gold,true);g.save();const[x,y]=px(...glowAt),r=glow*Math.hypot(W,H);
+    if(glow<1){g.beginPath();g.arc(x*dpr,y*dpr,r*dpr,0,7);g.clip()}g.drawImage(gold.canvas,0,0);g.restore();
+    if(glow<1){g.beginPath();g.arc(x*dpr,y*dpr,r*dpr,0,7);g.strokeStyle=`rgba(255,226,166,${.7*(1-glow)})`;g.lineWidth=3*dpr;g.stroke()}}
+  if(!home)return;
+  g.setTransform(dpr*v.k,0,0,dpr*v.k,dpr*(CX-v.x*v.k),dpr*(CY-v.y*v.k));g.lineJoin=g.lineCap='round';
+  const one=upNext();for(const i of new Set([one,hov]))if(i>=0)bright(missing[i],i===sel);
+  g.setTransform(dpr,0,0,dpr,0,0);
+  (missing.length<=12&&on.road?missing.map((m,i)=>i):[one]).forEach(i=>{const m=missing[i];if(!m||m.span*v.k>70)return;    // pins only while the road itself is too small to notice
+    const[x,y]=px(...m.mid),r=i===one?9:6;for(const[q,c]of[[r+3,INK],[r,RED],[r*.38,BONE]]){g.beginPath();g.arc(x,y,q,0,7);g.fillStyle=c;g.fill()}});
+  marks();
+  const m=[10,20,50,100,200,500,1000,2000,5000].find(m=>m*v.k>55)||5000;$('scale').style.width=m*v.k+'px';$('scale').textContent=m<1000?m+' m':m/1000+' km';
+  names()}
+const shown=()=>things.filter(t=>t.missed?.length&&on[t.key]);
+function marks(){                            // hidden things: a sign with its shape, or a dot while there are too many to read
+  const all=shown().flatMap(t=>t.missed.map((m,i)=>({t,m,i,p:px(m.x,-m.z)}))).filter(({p})=>p[0]>-60&&p[0]<W+60&&p[1]>-60&&p[1]<H+60),small=all.length>45&&!(it&&v.k>.3);
+  const mine=q=>it&&it.k===q.t&&it.i===q.i;all.sort((a,b)=>mine(a)-mine(b));signs=all;if(!small)fan(all,mine);
+  for(const q of all){const[x,y]=q.p.map(c=>Math.round(c*dpr)/dpr),big=mine(q),r=big?17:small?4.5:12;
+    if(big){g.beginPath();g.arc(x,y,r+9,0,7);g.fillStyle='rgba(255,180,94,.25)';g.fill()}
+    g.beginPath();g.arc(x,y,r+2,0,7);g.fillStyle=INK;g.fill();g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=big?'#ffb45e':BONE;g.fill();
+    if(!small||big){const s=r/17;g.save();g.translate(x-12*s,y-12*s);g.scale(s,s);g.fillStyle=INK;g.fill(KIND[q.t.key][3],'evenodd');g.restore()}}}
+function fan(all,mine){                      // signs that would cover each other move apart; a line leads back to the real place
+  for(const s of all){s.from=[...s.p];s.r=mine(s)?17:12;s.stay=mine(s)}
+  for(let n=0,moved=1;moved&&n<40;n++){moved=0;all.forEach((a,i)=>{for(let j=i+1;j<all.length;j++){const b=all[j],need=a.r+b.r+6;if(a.stay&&b.stay)continue;
+    let x=b.p[0]-a.p[0],y=b.p[1]-a.p[1],d=Math.hypot(x,y);if(d>need-.5)continue;if(d<1){x=Math.cos(j*2.4);y=Math.sin(j*2.4);d=1}
+    const f=(need-d)/d,k=a.stay?0:b.stay?1:.5;a.p=[a.p[0]-x*f*k,a.p[1]-y*f*k];b.p=[b.p[0]+x*f*(1-k),b.p[1]+y*f*(1-k)];moved=1}});
+    for(const s of all){const x=s.p[0]-s.from[0],y=s.p[1]-s.from[1],d=Math.hypot(x,y);if(d>24)s.p=[s.from[0]+x*24/d,s.from[1]+y*24/d]}}   // never far from the real place
+  for(const s of all)if(Math.hypot(s.p[0]-s.from[0],s.p[1]-s.from[1])>3)for(const[c,wide,r]of[[INK,5,4.5],[BONE,2,3]]){g.strokeStyle=g.fillStyle=c;g.lineWidth=wide;g.beginPath();g.moveTo(...s.from);g.lineTo(...s.p);g.stroke();g.beginPath();g.arc(...s.from,r,0,7);g.fill()}}
+let signs=[];                                // what marks() drew last, at the place it was drawn
+const hitThing=(x,y)=>{let best=null,bd=17;for(const q of signs){const d=Math.hypot(q.p[0]-x,q.p[1]-y);if(d<bd){bd=d;best={k:q.t,i:q.i}}}return best};
+function bright(m,open){
+  const w=Math.max(m.span*v.k>40?4:3,Math.min(20,7.5*v.k)),st=(p,c,q)=>{g.strokeStyle=c;g.lineWidth=q/v.k;g.stroke(p)};
+  if(open&&m.wayPath&&v.k>.12){          // the way in, then the road itself, each drawn from its start
+    const a=Math.min(1,trace*2);g.setLineDash([m.wayLen*a,1e6]);st(m.wayPath,INK,w+5);st(m.wayPath,BONE,w*.8);g.setLineDash([]);if(a===1)arrows(m.way,INK,w)}
+  const t=open?Math.max(0,trace*2-1):1;if(!t)return;if(t<1)g.setLineDash([m.metres*1.1*t,1e6]);
+  st(m.path,'rgba(255,74,46,.22)',w+16);st(m.path,INK,w+5);st(m.path,RED,w);g.setLineDash([]);
+  if(open&&t===1&&v.k>.12)for(const l of m.lines)arrows(l,BONE,w)}
+function arrows(l,c,w){                      // small arrow heads along a line, in the driving direction
+  if(w<6)return;const step=Math.max(58,w*4.5)/v.k,s=w*.36/v.k;let left=step/2;g.strokeStyle=c;g.lineWidth=Math.max(1.6,w*.18)/v.k;g.beginPath();
+  for(let i=2;i<l.length;i+=2){const dx=l[i]-l[i-2],dy=l[i-1]-l[i+1],d=Math.hypot(dx,dy)||1,ux=dx/d,uy=dy/d;
+    for(;left<d;left+=step){const x=l[i-2]+ux*left,y=-l[i-1]+uy*left;g.moveTo(x-ux*s-uy*s,y-uy*s+ux*s);g.lineTo(x+ux*s*.4,y+uy*s*.4);g.lineTo(x-ux*s+uy*s,y-uy*s-ux*s)}left-=d}
+  g.stroke()}
+
+// ---------- region names: real buttons on the map, always clear of the missing road ----------
+let placed='';
+function names(){
+  const on=v.k<home.k*2.4&&!!data&&!data.error;$('names').classList.toggle('on',on);if(!on)return;
+  const key=[v.k,W,H,edition,sel,reg,Object.keys(on).filter(k=>on[k])].join(),all=[...$('names').children];
+  if(key!==placed&&!runs.fly){placed=key;const boxes=[],one=missing[upNext()],keep=[];
+    if(one)for(const l of one.lines)for(let i=0;i<l.length;i+=4)keep.push(px(l[i],-l[i+1]));
+    for(const m of missing.length<=12&&on.road?missing:one?[one]:[])keep.push(px(...m.mid));
+    if(signs.length<=45)for(const q of signs)keep.push(q.p);
+    for(const b of all){const r=regions.find(r=>r.name===b.dataset.name),[x,y]=px(...r.mid),w=b.offsetWidth/2,h=b.offsetHeight/2;let best=null;
+      for(let d=0;d<=150&&!best;d+=10)for(let a=0;a<(d?16:1);a++){const q=[x+Math.sin(a*Math.PI/8)*d*1.3,y-Math.cos(a*Math.PI/8)*d];
+        if(!keep.some(p=>Math.abs(p[0]-q[0])<w+15&&Math.abs(p[1]-q[1])<h+15)&&!boxes.some(p=>Math.abs(p[0]-q[0])<p[2]+w+2&&Math.abs(p[1]-q[1])<p[3]+h)&&(d>60||Math.abs(q[0]-CX)+w<W)){best=q;break}}
+      b.hidden=!best;if(best){boxes.push([...best,w,h]);b.shift=[best[0]-x,best[1]-y]}}}
+  for(const b of all)if(b.shift){const r=regions.find(r=>r.name===b.dataset.name),[x,y]=px(...r.mid);b.style.left=Math.round(x+b.shift[0]-b.offsetWidth/2)+'px';b.style.top=Math.round(y+b.shift[1]-b.offsetHeight/2)+'px'}}
+
+function size(){const was=home&&Math.abs(v.k-home.k)<1e-9;W=innerWidth;H=innerHeight;dpr=devicePixelRatio||1;
+  const w=Math.round(W*dpr),h=Math.round(H*dpr);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
+  const L=$('hero').getBoundingClientRect().right,T=52,B=20;VW=W-L-36;VH=H-T-B;CX=L+18+VW/2;CY=T+VH/2;   // the free part of the window
+  if(world){home=fit(world);if(was||v.k<home.k)v={...home}}report();draw()}
+function fly(to,ms){
+  if(calm){v=to;delete runs.fly;return draw()}
+  const from={...v},t0=performance.now(),d=Math.hypot(to.x-v.x,to.y-v.y)*Math.min(v.k,to.k)/Math.max(W,1);ms||=600+Math.min(400,d*400);
+  runs.fly=now=>{let t=Math.min(1,Math.max(0,(now-t0)/ms));const done=t>=1;t=t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+    const k=Math.exp(Math.log(from.k)+(Math.log(to.k)-Math.log(from.k))*t);
+    const s=Math.abs(to.k/from.k-1)<.01?t:(1/from.k-1/k)/(1/from.k-1/to.k);   // move in step with the zoom, so the target stays on screen
+    v=done?{...to}:{k,x:from.x+(to.x-from.x)*s,y:from.y+(to.y-from.y)*s};return !done};draw()}
+function timed(name,ms,wait,set){if(calm)return set(1);set(0);const t0=performance.now()+wait;runs[name]=now=>{const t=Math.max(0,Math.min(1,(now-t0)/ms));set(t);return t<1};draw()}
+function zoom(f,x=CX,y=CY){if(!home)return;delete runs.fly;const k=Math.min(6,v.k*f);if(f<1&&k<=home.k*1.02)return fly({...home},180);const wx=(x-CX)/v.k+v.x,wy=(y-CY)/v.k+v.y;
+  v={k,x:wx-(x-CX)/k,y:wy-(y-CY)/k};draw()}
+
+// ---------- the window's own buttons ----------
+const CAPS=['min','max','close'];let told='';
+function topRow(s){                          // from Windows: what the mouse does up there, and whether the window is maximised
+  if(s.press){menu(false);return key(false)}
+  document.body.classList.toggle('big',s.max);document.body.classList.toggle('idle',!s.active);$('max').setAttribute('aria-label',s.max?'Restore':'Maximise');
+  for(const n of CAPS){$(n).classList.toggle('over',s.over===n&&(!s.down||s.down===n));$(n).classList.toggle('down',s.down===n&&s.over===n)}}
+function report(){                           // to Windows: where the buttons are, in screen pixels from the right edge
+  const api=window.pywebview?.api;if(!api?.top_row)return;const r=e=>e.getBoundingClientRect(),at=q=>Math.round(q*dpr);
+  const m=[at(52),CAPS.map(n=>at(W-r($(n)).left)),[$('shot'),$('files')].filter(b=>!b.hidden).map(b=>[at(W-r(b).left),at(r(b).top),at(W-r(b).right),at(r(b).bottom)])],now=JSON.stringify(m);
+  if(now===told)return;told=now;api.top_row(...m).then(own=>document.querySelector('header').classList.toggle('bare',!own)).catch(()=>told='')}
+for(const n of CAPS)$(n).onclick=()=>window.pywebview.api.window_button(n);
+
+// ---------- text on the left ----------
+const dist=m=>m>=1000?(m/1000).toFixed(1)+' km':Math.round(m)+' m';
+const el=(t,c,s)=>{const e=document.createElement(t);if(c)e.className=c;if(s!=null)e.textContent=s;return e};
+const compass=(x,y,r=.4)=>(y<-r?'north':y>r?'south':'')+(x<-r?'west':x>r?'east':'');
+function where(m){const r=regions.find(r=>r.name===m.region);if(!r)return'';const b=bounds(r.pts),d=compass((m.mid[0]-b.x)/b.w*5,(m.mid[1]-b.y)/b.h*5,.5);
+  return d?`in the ${d} of ${m.region}`:`near the middle of ${m.region}`}
+function wayIn(m){const l=m.way;if(!m.wayPath)return'';const n=l.length,x=l[0]-l[n-2],y=l[n-1]-l[1],d=Math.hypot(x,y);return`Follow the white line in from the ${compass(x/d,y/d)}.`}
+const what=m=>`${TYPE[m.type]||'Road'}${m.hint?' '+HINT[m.hint]:''}`;
+const near=n=>{if(!n)return'';const[d,u]=n.map(Math.round);return(d<15?'Right by the road':`${d} m from the closest road`)+(u>=5?`, ${u} m above it`:u<=-5?`, ${-u} m below it`:'')+'.'};
+const none=()=>things.length>0&&things.every(t=>t.done>=t.total);   // nothing hidden left either
+function kinds(){                             // one row per kind: open it, or switch it on the map
+  const box=$('hidden'),t=things.filter(t=>t.done<t.total);box.hidden=!t.length||sel>=0||!!reg||!!it||!!data.error;if(box.hidden)return;
+  const row=(key,left,open)=>{const[,many,d]=KIND[key],r=el('div',on[key]?'kind':'kind off'),b=el('button','go2'),svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','-5 -5 34 34');svg.innerHTML=`<circle cx="12" cy="12" r="17" fill="${key==='road'?RED:BONE}"/><path d="${d}" fill="${INK}" fill-rule="evenodd"/>`;b.append(svg,el('span','',many),el('i','',left+' left'));r.append(b);
+    if(!open){b.disabled=true;b.title='The number is right, but this save does not say which ones.';return r}
+    b.onclick=open;const s=el('button','sw');s.setAttribute('role','switch');s.setAttribute('aria-checked',!!on[key]);s.setAttribute('aria-label','Show on the map: '+many);
+    s.onclick=()=>{on[key]=!on[key];s.setAttribute('aria-checked',on[key]);r.className=on[key]?'kind':'kind off';edition++;draw()};r.append(s);return r};
+  box.replaceChildren(el('h2','','Still to find'),...missing.length?[row('road',missing.length,()=>step(1))]:[],...t.map(t=>row(t.key,t.total-t.done,t.missed&&(()=>thing(t,0)))))}
+function text(){queueMicrotask(report);
+  const d=data,m=missing[sel],n=missing.length,go=$('next'),won=!d.error&&!n;$('list').replaceChildren();kinds();document.body.classList.toggle('won',won);document.body.classList.toggle('all',won&&none()&&!reg&&!it);$('shot').hidden=won&&!reg;
+  document.querySelectorAll('.name').forEach(b=>b.setAttribute('aria-pressed',!m&&b.dataset.name===reg));
+  $('back').hidden=!(m||reg||it)||!!d.error;$('help2').hidden=!d.error;go.hidden=false;go.onclick=()=>step(1);$('more').textContent='';
+  const[a,t]=reg&&!m&&d.regions?.[reg]||[d.done,d.total];$('bar').hidden=!!d.error;$('bar').firstChild.style.transform=`scaleX(${a<t?Math.min(.975,a/t):1})`;
+  if(d.error){$('title').textContent=d.need==='game'?'Game not found':d.need==='save'?'Save not found':'Something went wrong';$('sub').textContent=d.error;
+    go.textContent=d.need==='game'?'Choose game folder':'Choose save file';go.onclick=d.need==='game'?pickGame:pickSave;return}
+  if(it){const q=it.k.missed[it.i],[name]=KIND[it.k.key],left=it.k.missed.length;$('bar').firstChild.style.transform=`scaleX(${Math.min(.975,it.k.done/it.k.total)})`;
+    $('title').textContent=name;const place=where({...q,mid:[q.x,-q.z],region:regionAt(q.x,q.z)});$('sub').textContent=[it.k.key==='board'?`${q.detail} board`:q.detail,place].filter(Boolean).join(', ').replace(/^./,c=>c.toUpperCase())+'.\n'+near(q.near);
+    $('sub').textContent=$('sub').textContent.trimEnd();$('more').textContent=`${it.k.done} of ${it.k.total} found, ${left} left`;
+    go.hidden=left<2;go.replaceChildren('Next one',el('kbd','','N'));return}
+  if(m){$('title').textContent=n<2?'Your last road':TYPE[m.type]||'Road';
+    $('sub').textContent=(n<2?`${what(m)}, ${dist(m.metres)}`:m.hint?`${HINT[m.hint][0].toUpperCase()+HINT[m.hint].slice(1)}, ${dist(m.metres)}`:`${dist(m.metres)} to drive`)+`, ${where(m)}.\n${wayIn(m)}`.trimEnd();
+    $('more').textContent=n<2?'On the game\'s own map it is still grey.':`Road ${sel+1} of ${n}`}
+  else if(reg){$('title').textContent=reg;$('sub').textContent=a===t?`All ${t} roads discovered`:`${a} of ${t} roads discovered`;
+    const mine=missing.map((m,i)=>i).filter(i=>missing[i].region===reg);
+    for(const i of showAll?mine:mine.slice(0,5)){const m=missing[i],b=el('button','road');b.append(el('div','',TYPE[m.type]||'Road'),el('span','',dist(m.metres)));if(m.hint)b.firstChild.append(' ',el('i','',HINT[m.hint]));
+      b.onclick=()=>pick(i);b.onpointerenter=b.onfocus=()=>{hov=i;draw()};b.onpointerleave=b.onblur=()=>{hov=-1;draw()};$('list').append(b)}
+    if(!showAll&&mine.length>5){const b=el('button','all',`Show all ${mine.length}`);b.onclick=()=>{showAll=true;text();$('list').children[5].focus()};$('list').append(b)}}
+  else if(won&&none()){$('title').textContent='Zero left';$('sub').textContent='You found everything: every road and every hidden thing.'}
+  else if(won){$('title').textContent='Every road discovered';$('sub').textContent=`${d.total} of ${d.total}. You have driven every road in Japan.`}
+  else{const q=missing[0];$('title').textContent=n<2?'1 road left':`${n} roads left`;
+    $('sub').textContent=`${d.done} of ${d.total} discovered, ${dist(missing.reduce((a,m)=>a+m.metres,0))} to drive.`;
+    $('more').textContent=(n<2?'':`Next: ${what(q)[0].toLowerCase()+what(q).slice(1)} ${where(q)}.\n`)+'Updates by itself when the game saves.'}
+  if(!m&&!reg&&d.stat!=null&&d.stat!==d.done)$('more').textContent+=`${won?'':'\n'}The game itself counts ${d.stat}. A few very short roads can differ.`;
+  if(won){go.replaceChildren('Save picture');go.onclick=$('shot').onclick;go.hidden=!!reg;return}
+  go.hidden=m&&n<2||reg&&!m&&a===t;go.replaceChildren(sel>=0?'Next road':n<2?'Show me where':'Take me there',el('kbd','','N'))}
+const regionAt=(x,z)=>regions.find(r=>inside(r.pts,x,z))?.name;
+function thing(k,i){it={k,i};sel=hov=-1;reg=null;on[k.key]=true;text();const m=k.missed[i];fly({x:m.x,y:-m.z,k:Math.min(VW,VH)/1300})}
+function pick(i){it=null;sel=i;hov=-1;const m=missing[i];reg=m.region;text();const last=missing.length<2,b=m.view;
+  fly({x:b.x,y:b.y,k:Math.min(1.6,VW/Math.max(b.w,300),VH/Math.max(b.h,300))*.72},last&&1500);timed('trace',last?1100:700,calm?0:last?1250:550,t=>trace=t)}
+function region(name){const again=reg===name&&sel<0;it=null;sel=hov=-1;reg=again?null:name;showAll=false;text();
+  fly(reg?fit(bounds(regions.find(r=>r.name===name).pts),.92):{...home})}
+const all=()=>{if(!home||!data||data.error)return;it=null;sel=-1;reg=null;text();fly({...home})};
+// inside an opened region, "next" starts with that region's roads
+const step=n=>{if(it){const l=it.k.missed.length;return thing(it.k,(it.i+n+l)%l)}if(!missing.length)return;let i=sel<0?(n>0?0:missing.length-1):(sel+n+missing.length)%missing.length;if(sel<0&&reg)i=Math.max(0,missing.findIndex(m=>m.region===reg));pick(i)};
+let tt;const toast=s=>{$('toast').textContent=s;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,3500+s.length*45)};
+
+function labels(){const R=data.regions||{},left=n=>R[n]?R[n][1]-R[n][0]:0;
+  $('names').replaceChildren(...regions.map(r=>r.name).sort((a,b)=>(!left(a)-!left(b))||left(a)-left(b)||a.localeCompare(b)).map(n=>{
+    const l=left(n),b=el('button',l?'name':'name done');b.dataset.name=n;b.append(el('b','',n));if(l)b.append(el('span','',l+' left'));b.setAttribute('aria-label',n+(l?`, ${l} left`:', done'));b.onclick=()=>region(n);return b}))}
+
+function show(d,live){
+  if(!d)return;                            // the file window was closed without choosing
+  if(d.picked&&data&&!data.error)return toast(d.error.replace(/\n+/g,' '));     // a wrong pick keeps the good map on screen
+  const was=live&&missing[sel],before=data?.done;let fresh=false;
+  if(d.map){roads={};list=d.map.roads.map(([t,pts])=>{t=t in STYLE?t:'b';const p=path(pts);(roads[t]||=new Path2D).addPath(p);return{t,pts,path:p,box:bounds(pairs(pts))}});fresh=true;
+    regions=d.map.regions.map(([name,pts])=>{const p=new Path2D;pts.forEach(([x,z],i)=>i?p.lineTo(x,-z):p.moveTo(x,-z));p.closePath();return{name,pts,path:p,mid:centroid(pts)}});
+    world=list.length?bounds(list.flatMap(r=>pairs(r.pts))):null;if(world){world.w+=900;world.h+=900;land=terrain(d.map.heights)}}
+  const old=things,held=it&&{key:it.k.key,m:it.k.missed[it.i]};data=d;sel=hov=-1;it=null;if(!live)reg=null;edition++;
+  things=d.items||[];for(const t of things)on[t.key]??=t.missed?.length<=15;   // a few show at once, hundreds only when asked for
+  missing=(d.missing||[]).map(m=>{const p=new Path2D;for(const l of m.lines)path(l,p);const b=bounds(m.lines.length?m.lines.flatMap(pairs):[m.mid]),way=m.way||[];let wayLen=0;for(let i=2;i<way.length;i+=2)wayLen+=Math.hypot(way[i]-way[i-2],way[i+1]-way[i-1]);
+    const long=wayLen>80;return{...m,path:p,mid:[m.mid[0],-m.mid[1]],bb:b,span:Math.max(b.w,b.h),way,wayLen:wayLen*1.05,wayPath:long?path(way):null,view:bounds([...m.lines.flatMap(pairs),m.mid,...long?pairs(way).slice(way.length>>2):[]])}});
+  rest=missing.length?new Path2D:null;for(const m of missing)rest.addPath(m.path);
+  const won=!d.error&&!missing.length;if(!won)glow=0;
+  if(live&&d.done>before&&!won)toast(`${d.done-before} discovered, ${missing.length} left`);
+  const found=live?things.reduce((n,t)=>n+t.done-(old.find(o=>o.key===t.key)?.done??t.done),0):0;if(found>0)toast(found===1?'1 hidden thing found':found+' hidden things found');
+  let after=null;if(held&&live){const k=things.find(t=>t.key===held.key),i=k?.missed?.findIndex(m=>m.id===held.m.id)??-1;
+    if(i>=0)it={k,i};else if(k?.missed?.length)after=[k,k.missed.map((m,i)=>[Math.hypot(m.x-held.m.x,m.z-held.m.z),i]).sort((a,b)=>a[0]-b[0])[0][1]]}   // found: on to the closest one
+  if(reg&&!d.regions?.[reg])reg=null;
+  if(was){sel=missing.findIndex(m=>m.name===was.name);trace=1}
+  const go=was&&sel<0&&missing.length?missing.map((m,i)=>[Math.hypot(m.mid[0]-was.mid[0],m.mid[1]-was.mid[1]),i]).sort((a,b)=>a[0]-b[0])[0][1]:-1;   // that road is done: on to the closest one
+  if(won&&sel<0&&live)reg=null;
+  text();labels();size();$('tools').hidden=!home;if(!home)return;
+  if(fresh)v={...home};else if(after)thing(...after);else if(go>=0)pick(go);else if(!live||won&&glow<1&&!it)fly({...home},won&&1100);
+  if(won&&glow<1){glowAt=was?.mid||[world.x,world.y];timed('glow',2000,live?1000:250,t=>glow=t<1?1-Math.pow(1-t,2.2):1)}draw()}
+
+// ---------- mouse and keys ----------
+function hit(x,y){let best=-1,bd=16;missing.forEach((m,i)=>{if(seen(m.bb))for(const l of m.lines)for(let j=0;j<l.length;j+=2){const p=px(l[j],-l[j+1]),d=Math.hypot(p[0]-x,p[1]-y);if(d<bd){bd=d;best=i}}});return best}
+const inside=(p,x,z)=>p.reduce((c,[x1,z1],i)=>{const[x2,z2]=p[(i+1)%p.length];return(z1>z)!==(z2>z)&&x<(x2-x1)*(z-z1)/(z2-z1)+x1?!c:c},false);
+let down=null;const lift=()=>{if(down?.moved&&home&&v.k<=home.k*1.02)fly({...home},220);down=null;cv.classList.remove('drag')};
+cv.onpointerdown=e=>{down={x:e.clientX,y:e.clientY,moved:0};cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(down){const dx=e.clientX-down.x,dy=e.clientY-down.y;if(down.moved||Math.hypot(dx,dy)>4){delete runs.fly;down={x:e.clientX,y:e.clientY,moved:1};cv.classList.add('drag');v.x-=dx/v.k;v.y-=dy/v.k;draw()}}
+  else{const o=hitThing(e.clientX,e.clientY),h=o||!on.road&&sel<0?-1:hit(e.clientX,e.clientY);cv.classList.toggle('hit',!!o||h>=0);if(h!==hov){hov=h;draw()}}};
+cv.onpointerup=e=>{if(down&&!down.moved){const o=hitThing(e.clientX,e.clientY),h=!on.road&&sel<0?-1:hit(e.clientX,e.clientY);if(o)thing(o.k,o.i);else if(h>=0)pick(h);else if(home&&data&&!data.error&&v.k<home.k*2.4){const r=regions.find(r=>inside(r.pts,(e.clientX-CX)/v.k+v.x,-((e.clientY-CY)/v.k+v.y)));if(r)region(r.name)}}lift()};cv.onpointercancel=lift;
+cv.ondblclick=e=>zoom(2,e.clientX,e.clientY);
+cv.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0016),e.clientX,e.clientY)};
+$('in').onclick=()=>zoom(1.6);$('out').onclick=()=>zoom(1/1.6);$('back').onclick=all;
+const menu=o=>{$('menu').style.right=W-$('files').getBoundingClientRect().right+'px';$('menu').hidden=!o;$('files').setAttribute('aria-expanded',o)},key=o=>{$('key').hidden=!o;$('colours').setAttribute('aria-expanded',o)};
+$('files').onclick=()=>{menu($('menu').hidden);if(!$('menu').hidden)$('help').focus({focusVisible:false})};$('colours').onclick=()=>key($('key').hidden);
+addEventListener('pointerdown',e=>{if(!e.target.closest('#menu,#files'))menu(false);if(!e.target.closest('#key,#colours'))key(false)});
+$('menu').onkeydown=e=>{const n={ArrowDown:1,ArrowUp:-1}[e.key];if(!n)return;e.preventDefault();e.stopPropagation();const b=[...$('menu').children];b[(b.indexOf(document.activeElement)+n+b.length)%b.length].focus()};
+addEventListener('keydown',e=>{if(e.ctrlKey||e.altKey||e.metaKey||$('guide').open||$('about').open)return;const k=e.key.toLowerCase();
+  if(k==='n')step(1);else if(k==='p')step(-1);else if(k==='+'||k==='=')zoom(1.6);else if(k==='-')zoom(1/1.6);else if(k==='escape'){if(!$('menu').hidden){menu(false);$('files').focus()}else if(!$('key').hidden)key(false);else all()}
+  else if(k.startsWith('arrow')&&home&&!e.target.closest('#list')){e.preventDefault();delete runs.fly;const s=90/v.k;v.x+=k==='arrowright'?s:k==='arrowleft'?-s:0;v.y+=k==='arrowdown'?s:k==='arrowup'?-s:0;draw()}});
+const call=name=>async()=>{menu(false);try{show(await window.pywebview.api[name]())}catch{show({error:'Something unexpected went wrong.\n\nClose Zero Left and open it again.',need:'other'})}},pickSave=call('pick_save'),pickGame=call('pick_game');
+function tab(k){for(const n of['save','game']){$('t-'+n).setAttribute('aria-selected',n===k);$('t-'+n).tabIndex=n===k?0:-1;$('p-'+n).hidden=n!==k}}
+const NONE={saves:[],have:[]};
+async function guide(k){menu(false);tab(k);if(!$('guide').open)$('guide').showModal();const d=await window.pywebview.api.guide().catch(()=>NONE);
+  const use=i=>{const u=el('button','quiet','Use this');u.onclick=async()=>{$('guide').close();show(await window.pywebview.api.use_save(i))};return u};
+  for(const n of['save','game']){const f=$('f-'+n),path=d[n];f.replaceChildren(el('p','',path?(n==='save'?'Found your save':'Found your game'):n==='save'?'Your save was not found automatically':'Your game was not found automatically'),el('code','',path||'Use the places below, then choose it by hand.'));
+    if(path){const x=el('div'),o=el('button','quiet','Open folder');o.dataset.open=n;x.append(o);if(n==='save')x.append(use(0));f.append(x)}}
+  const more=(d.saves||[]).slice(1);$('players').replaceChildren(...more.length?[el('h3','','Other players on this PC'),...more.map((s,i)=>{const p=el('div','place');p.append(el('b','',s.on?'On the map now':'Another player'),el('code','','Last saved '+s.when),use(i+1));return p})]:[]);
+  document.querySelectorAll('.place [data-open]').forEach(b=>{const on=d.have.includes(b.dataset.open);b.hidden=!on;let e=b.nextElementSibling;if(e?.tagName!=='EM'){e=el('em','','Not on this PC');b.after(e)}e.hidden=on})}
+$('guide').onclick=e=>{const o=e.target.closest('[data-open]');if(o)window.pywebview.api.open_folder(o.dataset.open);if(e.target===$('guide')||e.target.closest('[data-close]'))$('guide').close()};
+for(const[n,o]of[['save','game'],['game','save']]){$('t-'+n).onclick=()=>tab(n);$('t-'+n).onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){tab(o);$('t-'+o).focus()}}}
+$('info').onclick=()=>{menu(false);$('about').showModal()};$('about').onclick=e=>{if(e.target===$('about')||e.target.closest('[data-close]'))$('about').close()};$('help').onclick=()=>guide('save');$('help2').onclick=()=>guide(data.need==='game'?'game':'save');
+$('g-save').onclick=()=>{$('guide').close();pickSave()};$('g-game').onclick=()=>{$('guide').close();pickGame()};
+$('reload').onclick=call('load');$('save').onclick=pickSave;$('game').onclick=pickGame;
+// the picture gets the logo and the words too, so it explains itself when shared
+async function picture(){delete runs.fly;runs={};trace=1;if(glow)glow=1;paint(performance.now());const c=el('canvas'),q=c.getContext('2d');c.width=cv.width;c.height=cv.height;q.drawImage(cv,0,0);q.scale(dpr,dpr);
+  if($('names').classList.contains('on')){q.textAlign='center';q.textBaseline='middle';q.lineJoin='round';for(const b of $('names').children)if(!b.hidden){const r=b.firstChild.getBoundingClientRect(),s=getComputedStyle(b);q.font=`600 ${s.fontSize} Gabarito`;
+    q.lineWidth=4;q.strokeStyle='rgba(17,17,22,.92)';q.fillStyle=s.color;const x=r.left+r.width/2,y=r.top+r.height/2;q.strokeText(b.dataset.name,x,y);q.fillText(b.dataset.name,x,y)}q.textAlign='left'}
+  const hr=$('hero').getBoundingClientRect(),x=hr.left+8,s=q.createLinearGradient(0,0,hr.right*1.25,0);s.addColorStop(0,'rgba(10,12,17,.96)');s.addColorStop(.7,'rgba(10,12,17,.8)');s.addColorStop(1,'rgba(10,12,17,0)');q.fillStyle=s;q.fillRect(0,0,W,H);
+  {const v=document.querySelector('.brand svg'),h=42,b=v.viewBox.baseVal,w=h*b.width/b.height,n=v.cloneNode(true);if(document.body.classList.contains('all'))n.querySelector('.one').remove();n.setAttribute('width',w*dpr);n.setAttribute('height',h*dpr);
+    const i=new Image;i.src='data:image/svg+xml,'+encodeURIComponent(new XMLSerializer().serializeToString(n));await i.decode();q.drawImage(i,x,50-h/2,w,h);
+    q.fillStyle=BONE;q.globalAlpha=.75;q.font='500 16px Figtree';q.textBaseline='top';q.fillText('Finds everything you missed in Forza Horizon 6',x,50+h/2+10);q.globalAlpha=1}
+  const wrap=(t,y,font,size,lh)=>{q.font=font;for(const para of t.split('\n')){let line='';for(const word of para.split(' ')){if(line&&q.measureText(line+' '+word).width>hr.width-8){q.fillText(line,x,y);y+=size*lh;line=word}else line=line?line+' '+word:word}q.fillText(line,x,y);y+=size*lh}return y};
+  q.fillStyle=BONE;q.textBaseline='top';const big=parseFloat(getComputedStyle($('title')).fontSize),y=wrap($('title').textContent,H*.3,`600 ${big}px Gabarito`,big,1.08);q.globalAlpha=.85;
+  wrap($('sub').textContent,y+12,'450 17px Figtree',17,1.5);return c.toDataURL('image/png')}
+$('shot').onclick=async()=>{const s=await window.pywebview.api.save_picture(await picture()).catch(()=>'The picture could not be saved.');if(s)toast(s)};
+addEventListener('resize',size);
+// moving to a screen with other scaling keeps the size in page pixels, so no resize event comes
+(function sharp(){matchMedia(`(resolution:${devicePixelRatio}dppx)`).addEventListener('change',()=>{size();sharp()},{once:true})})();
+addEventListener('pywebviewready',async()=>{size();await document.fonts.ready;await call('load')();const look=async()=>{if(document.hidden)return;const d=await window.pywebview.api.changed();if(d)show(d,true)};(async function loop(){await look().catch(()=>{});setTimeout(loop,4000)})();document.addEventListener('visibilitychange',()=>look().catch(()=>{}))});
+</script></body></html>
