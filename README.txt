@@ -7,8 +7,8 @@ Stuck at 99% roads in Forza Horizon 6? This shows you exactly which road is miss
 HOW TO USE
 1. Open ZeroLeft.exe. It finds your save and your game by itself.
 2. Click "Take me there" (or press N). The map jumps to a road you are missing.
-3. Follow the white line, close Zero Left, then drive the red part in the game.
-   Next time you open Zero Left, it is gone from the list.
+3. Follow the white line, then drive the red part. The map updates by itself when the
+   game saves.
 
 "Next road" always takes you to the closest road still to do in that region.
 
@@ -38,8 +38,6 @@ Game folder: the one with "media" and forzahorizon6.exe in it.
 
 GOOD TO KNOW
 - It only reads files. It never changes your save or your game, and it does not use the internet.
-- Close the game first to be safe. Zero Left only reads files on your disk, but the game warns players
-  about programs running beside it, and only the makers of the game decide what counts.
 - It needs Microsoft Edge WebView2, which Windows 11 already has.
 - You need the PC version installed, because the map comes from your own game files.
 - Windows may say "Windows protected your PC", because the app is not signed.

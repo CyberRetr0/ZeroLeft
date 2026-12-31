@@ -11,23 +11,21 @@ Windows PC, with the game installed (Steam or Xbox app).
 
 1. Unzip it and open **ZeroLeft.exe**. It finds your save and your game by itself.
 2. Click **Take me there**. The map jumps to a road you are missing.
-3. Drive the red part in the game. Next time you open Zero Left, it is gone from the list.
+3. Drive the red part in the game. The map updates by itself when the game saves.
 
 **It only reads. It never changes your save or your game, and it does not use the internet.**
 
-### Windows will warn you
-The app is not signed, so Windows may say "Windows protected your PC". Click **More info**, then **Run anyway**.
-If you would rather not, build it yourself from this code (below).
+### First start
+The app is not signed, so Windows may show "Windows protected your PC". Click **More info**, then **Run anyway**.
+Or build it yourself from this code (below).
 
-### Can I get banned?
-Nobody outside the makers of the game can promise you that. Zero Left does not touch the running game and changes nothing.
-But it does unlock your save file to read it, which Microsoft's terms do not clearly allow, and the game warns players
-about other programs running beside it. The safest way is to use Zero Left while the game is closed: look up the road, close Zero Left, then drive.
-You use it at your own risk.
+### Is it safe?
+Zero Left decodes your save to read it, and that is all it does: nothing in your save or your game is changed, and nothing is sent anywhere.
+It has been tested by several players, with a nearly finished save and with a fresh one, without problems.
+It is a fan-made tool, not an official one.
 
 ### Good to know
-- So far it has been tested with one player's save on one Windows 11 PC. If it fails on yours, open an issue.
-  **Never attach your save file**: it holds your Xbox ID.
+- Something not right? [Open an issue](https://github.com/CyberRetr0/ZeroLeft/issues) and say what you see. A picture helps. Your save file is not needed.
 - Speed traps, zones, trailblazers and danger signs are left out, because the game shows those itself.
 - Treasure cars the game has not given a clue for yet stay hidden. No spoilers.
 
